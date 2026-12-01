@@ -248,3 +248,74 @@ class VideoCreator:
             if os.path.exists(path):
                 os.remove(path)
         return video_path, os.path.basename(music_path) if music_path else ""
+
+    def create_storybeat_images(
+        self, background_path: str, ayah_text: str, reference: str,
+        reflection: str, hook: str, first_path: str, last_path: str,
+    ) -> None:
+        """Two quiet editorial cards: one idea up front and one takeaway at the end."""
+        background = self._load_background(background_path).convert("RGBA")
+        veil = Image.new("RGBA", background.size, (23, 37, 34, 165))
+        first = Image.alpha_composite(background, veil)
+        first_draw = ImageDraw.Draw(first)
+        first_draw.rounded_rectangle((340, 565, 740, 659), radius=42, fill=(241, 228, 199))
+        self._draw_fit(first_draw, "وقفة قصيرة", 590, 64, 37, (33, 60, 48))
+        self._draw_fit(first_draw, hook, 755, 420, 84, (254, 246, 223), max_width=790,
+                       font_path=self.hook_font_path)
+        first_draw.line((460, 1295, 620, 1295), fill=(226, 188, 112), width=4)
+        first.convert("RGB").save(first_path, "PNG")
+
+        last = Image.alpha_composite(background, veil)
+        panel = Image.new("RGBA", background.size)
+        pf = ImageDraw.Draw(panel)
+        pf.rounded_rectangle((78, 400, 1002, 1430), radius=48,
+                             fill=(255, 249, 233, 250), outline=(214, 174, 101, 255), width=3)
+        last = Image.alpha_composite(last, panel)
+        draw = ImageDraw.Draw(last)
+        verse_bottom = self._draw_fit(draw, f"﴿{ayah_text}﴾", 520, 320, 76, (59, 48, 27),
+                                     max_width=770, quranic=True)
+        ref_bottom = self._draw_fit(draw, f"سورة {reference}", verse_bottom + 38, 110, 34,
+                                    (123, 85, 45), max_width=720)
+        draw.line((210, ref_bottom + 69, 870, ref_bottom + 69), fill=(198, 160, 89), width=2)
+        self._draw_fit(draw, "وقفة", ref_bottom + 106, 75, 33, (81, 106, 91))
+        self._draw_fit(draw, reflection, ref_bottom + 182, 305, 61, (33, 60, 48),
+                       max_width=745, font_path=self.hook_font_path)
+        last.convert("RGB").save(last_path, "PNG")
+
+    def build_storybeat_video(
+        self, background_path: str, ayah_text: str, reference: str,
+        reflection: str, workdir: str, output_filename: str, hook: str,
+        music_weights: dict[str, float] | None = None,
+    ) -> tuple[str, str]:
+        duration = config.VIDEO_DURATION_SECONDS
+        if duration < 5:
+            raise ValueError("Storybeat needs at least five seconds for legibility")
+        music_path = self.choose_music(music_weights)
+        first = os.path.join(workdir, "storybeat_intro.png")
+        last = os.path.join(workdir, "storybeat_reflection.png")
+        draft = os.path.join(workdir, "storybeat_intermediate.mp4")
+        destination = os.path.join(workdir, output_filename)
+        self.create_storybeat_images(background_path, ayah_text, reference, reflection, hook, first, last)
+        graph = (
+            "[0:v]trim=duration=2,setpts=PTS-STARTPTS[a];"
+            f"[1:v]trim=duration={duration-2},setpts=PTS-STARTPTS[b];"
+            "[a][b]concat=n=2:v=1:a=0,format=yuv420p[v]"
+        )
+        command = [
+            "ffmpeg", "-y", "-threads", "2",
+            "-loop", "1", "-framerate", "30", "-i", first,
+            "-loop", "1", "-framerate", "30", "-i", last,
+            "-stream_loop", "-1", "-i", music_path,
+            "-filter_complex_threads", "2", "-filter_complex", graph,
+            "-map", "[v]", "-map", "2:a:0", "-t", str(duration),
+            "-af", "volume=0.18,afade=t=out:st=5:d=1",
+            "-c:v", "libx264", "-preset", "medium", "-r", "30", "-threads", "2",
+            "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart",
+            "-shortest", draft,
+        ]
+        result = subprocess.run(command, capture_output=True, text=True, timeout=120)
+        if result.returncode:
+            raise RuntimeError(f"storybeat FFmpeg failed: {result.stderr}")
+        # Only replace the target with a finished, usable file.
+        os.replace(draft, destination)
+        return destination, os.path.basename(music_path)

@@ -78,6 +78,33 @@ class SheetsClient:
                 return row
         return None
 
+    def read_weekly_planned_ayah_keys(self, week_start: str) -> set[str]:
+        """Read, without adjusting headers, all verse keys in the expected week."""
+        from datetime import date, timedelta
+        start = date.fromisoformat(week_start)
+        expected = {(start + timedelta(days=i)).isoformat() for i in range(7)}
+        rows = self._ws(config.CURRENT_PLAN_TAB).get_all_records()
+        seen = set()
+        keys = set()
+        for row in rows:
+            day = str(row.get("date", ""))
+            if day not in expected:
+                continue
+            if day in seen:
+                raise ValueError("Duplicate day in Current_Plan")
+            count = int(row.get("post_count", 0) or 0)
+            if count not in (1, 2):
+                raise ValueError("Invalid planned slot count")
+            for i in range(1, count + 1):
+                key = str(row.get(f"post_{i}_ayah_key") or "").strip()
+                if not key:
+                    raise ValueError("Missing planned verse")
+                keys.add(key)
+            seen.add(day)
+        if seen != expected:
+            raise ValueError("Incomplete weekly plan; creative pilot held out")
+        return keys
+
     def read_current_plan_rows(self) -> list:
         ws = self._ws(config.CURRENT_PLAN_TAB)
         return ws.get_all_values()[1:]  # skip header row

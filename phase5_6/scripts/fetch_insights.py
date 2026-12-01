@@ -18,6 +18,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from lib import config
 from lib.curated_hadith import HADITH_STYLE
+from lib.storybeat_pilot import STORYBEAT_STYLE, STORYBEAT_FALLBACK_STYLE
 from lib.instagram_client import InstagramClient, InstagramAPIError
 from lib.sheets_client import SheetsClient
 
@@ -288,7 +289,7 @@ def main():
                         continue
                     # Preserve raw hadith performance; do not feed this one-off
                     # exception into the automated Quran content learning layer.
-                    if row.get("visual_style") != HADITH_STYLE:
+                    if row.get("visual_style") not in (HADITH_STYLE, STORYBEAT_STYLE, STORYBEAT_FALLBACK_STYLE):
                         _persist_learning(session, row, period, metrics, captured_at)
                 fetched += 1
             except Exception as exc:
