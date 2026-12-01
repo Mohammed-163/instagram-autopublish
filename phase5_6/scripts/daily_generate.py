@@ -23,6 +23,10 @@ from lib.pixabay_client import PixabayClient
 from lib.video_creator import VideoCreator
 from lib.drive_client import DriveClient
 from lib.sheets_client import SheetsClient
+from lib.storybeat_pilot import (
+    STORYBEAT_STYLE, STORYBEAT_FALLBACK_STYLE, allowed_with_plan,
+    editorial_content as storybeat_content, eligible_slot as storybeat_slot,
+)
 from lib.telegram_notifier import TelegramNotifier
 from lib.hook_experiment import FALLBACK, SITUATION, experiment_style, planned_hook_variant
 from lib.quran_content import (
@@ -280,6 +284,16 @@ def main():
             for i in range(1, post_count + 1)
         }
 
+        storybeat_enabled = storybeat_slot(now.date(), 1, os.getenv("CREATIVE_STORYBEAT_ENABLED"))
+        if storybeat_enabled and (date_str, 1) not in history["post_indexes"]:
+            try:
+                storybeat_enabled = allowed_with_plan(
+                    sheets.read_weekly_planned_ayah_keys(week_start), history["ayah_keys"],
+                )
+            except Exception as exc:
+                storybeat_enabled = False
+                print(f"Held-out storybeat skipped: plan read could not be verified ({type(exc).__name__}).")
+
         gemini_keys = [
             _optional_env("GEMINI_API_KEY_1"),
             _optional_env("GEMINI_API_KEY_2"),
@@ -291,6 +305,8 @@ def main():
 
         if args.dry_run:
             print(f"[DRY RUN] Would generate {post_count} post(s) for {date_str} from weekly plan {week_start}")
+            if storybeat_enabled and (date_str, 1) not in history["post_indexes"]:
+                print("[DRY RUN] Would replace slot 1 with the held-out two-beat Quran Reel")
             for slot, curated in curated_slots.items():
                 if curated and (date_str, slot) not in history["post_indexes"]:
                     print(f"[DRY RUN] Would replace slot {slot} with the curated silent hadith")
@@ -314,7 +330,17 @@ def main():
                     print(f"✓ Post slot {date_str} #{i} already exists; skipping to prevent duplicate generation.")
                     continue
                 curated = curated_slots[i]
-                if curated:
+                storybeat = storybeat_enabled and i == 1 and not curated
+                if storybeat:
+                    verse, content = storybeat_content()
+                    planned_topic = "مساندة من يثقل عليه يومه"
+                    source_text = verse["text"]
+                    verse_reference = format_verse_reference(verse)
+                    ayah_key = verse["key"]
+                    ayah_text = source_text
+                    visual_style = STORYBEAT_STYLE
+                    print(f"Held-out two-beat editorial replacement {date_str}/{i}; outside opener study.")
+                elif curated:
                     # Do not include this one-off content and audio change in
                     # either experimental opener arm; no generated religious copy.
                     content = curated.editorial_content()
@@ -402,13 +428,24 @@ def main():
                     )
 
                     output_filename = f"post_{date_str}_{i}.mp4"
-                    video_path, music_filename = video_creator.build_post_video(
-                        bg_path, source_text, verse_reference,
-                        content["fact_line"], tmpdir, output_filename,
-                        hook_line=content["hook_line"],
-                        music_weights=None if curated else json.loads(plan.get("music_weights_json") or "{}"),
-                        hadith=bool(curated),
-                    )
+                    weights = None if curated else json.loads(plan.get("music_weights_json") or "{}")
+                    if storybeat:
+                        try:
+                            video_path, music_filename = video_creator.build_storybeat_video(
+                                bg_path, source_text, verse_reference, content["fact_line"],
+                                tmpdir, output_filename, content["hook_line"], weights,
+                            )
+                        except Exception as exc:
+                            # Keep the existing slot even if the optional render fails.
+                            visual_style = STORYBEAT_FALLBACK_STYLE
+                            print(f"Storybeat render fell back to static ({type(exc).__name__}).")
+                    if not storybeat or visual_style == STORYBEAT_FALLBACK_STYLE:
+                        video_path, music_filename = video_creator.build_post_video(
+                            bg_path, source_text, verse_reference,
+                            content["fact_line"], tmpdir, output_filename,
+                            hook_line=content["hook_line"], music_weights=weights,
+                            hadith=bool(curated),
+                        )
 
                     drive_file_id = drive.upload_video(
                         video_path,

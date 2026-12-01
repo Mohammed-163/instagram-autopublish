@@ -15,6 +15,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from lib import config
 from lib.audience_strategy import recommend
 from lib.curated_hadith import HADITH_STYLE
+from lib.storybeat_pilot import STORYBEAT_STYLE, STORYBEAT_FALLBACK_STYLE
 from lib.gemini_client import GeminiClient
 from lib.hook_experiment import base_visual_style
 from lib.quran_content import load_verses, sunday_of
@@ -53,11 +54,13 @@ def load_supabase_performance_summary(*, include_editorial_metadata: bool = Fals
                            reach, views, saved, shares, likes, comments
                     FROM instagram_insight_snapshots
                     WHERE snapshot_period = '24h' AND reach > 0 AND published_at >= :since
-                      AND (visual_style IS NULL OR visual_style <> :hadith_style)
+                      AND (visual_style IS NULL OR visual_style NOT IN (:hadith_style, :storybeat_style, :storybeat_fallback_style))
                     ORDER BY published_at DESC
                 """), {
                     "since": datetime.now(timezone.utc) - timedelta(days=90),
                     "hadith_style": HADITH_STYLE,
+                    "storybeat_style": STORYBEAT_STYLE,
+                    "storybeat_fallback_style": STORYBEAT_FALLBACK_STYLE,
                 }).mappings()
                 for item in rows:
                     target = _parse_local_datetime(item["target_at"])

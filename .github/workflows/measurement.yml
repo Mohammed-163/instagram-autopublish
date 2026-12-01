@@ -47,6 +47,8 @@ jobs:
           LEARNING_LAYER_DATABASE_URL:       ${{ secrets.DATABASE_URL }}
           OBSERVATION_DB_DSN:                ${{ secrets.DATABASE_URL }}
           DRY_RUN:                           ${{ github.event.inputs.dry_run || 'false' }}
+          # Date/slot bounded in storybeat_pilot.py; repository variable 'false' disables it.
+          CREATIVE_STORYBEAT_ENABLED:         ${{ vars.CREATIVE_STORYBEAT_ENABLED || 'true' }}
         run: python -m phase5_6.scripts.daily_generate
 
       - name: Notify failure
