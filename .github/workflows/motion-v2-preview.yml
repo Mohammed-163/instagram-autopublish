@@ -19,14 +19,14 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y ffmpeg fonts-hosny-amiri
-          python -m pip install Pillow==11.3.0
+          python -m pip install Pillow==11.3.0 numpy==2.2.6
       - name: Render review video with approved library audio
         run: |
           FONT="$(fc-match -f '%{file}' 'Amiri:style=Regular')"
           test -f "$FONT"
           AUDIO="$(python -c 'from pathlib import Path; import random; tracks=sorted(p for p in Path("mp3").rglob("*") if p.is_file() and p.suffix.lower()==".mp3"); assert tracks, "No approved MP3 in repository"; print(random.choice(tracks))')"
           printf '%s\n' "$AUDIO" > preview-audio.txt
-          python experiments/motion_v2/render.py --font "$FONT" --audio "$AUDIO" --output motion-preview.mp4
+          python experiments/motion_v2/render.py --font "$FONT" --audio "$AUDIO" --seed "$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" --output motion-preview.mp4
           test "$(ffprobe -v error -select_streams a:0 -show_entries stream=codec_type -of csv=p=0 motion-preview.mp4)" = audio
           ffprobe -v error -show_streams -show_format -of json motion-preview.mp4 > preview-metadata.json
       - uses: actions/upload-artifact@v4
@@ -36,6 +36,7 @@ jobs:
             motion-preview.mp4
             preview-metadata.json
             preview-audio.txt
+            preview-motion-report.json
           if-no-files-found: error
           retention-days: 14
       - name: Upload review copy to private Drive
@@ -54,7 +55,7 @@ jobs:
           if not creds.valid: creds.refresh(Request())
           drive=build("drive","v3",credentials=creds,cache_discovery=False)
           folder=drive.files().create(body={"name":"Motion V2 private previews","mimeType":"application/vnd.google-apps.folder"},fields="id").execute()
-          result=drive.files().create(body={"name":"motion-v2-preview-03.mp4","parents":[folder["id"]]},media_body=MediaFileUpload("motion-preview.mp4",mimetype="video/mp4",resumable=True),fields="id,webViewLink").execute()
+          result=drive.files().create(body={"name":"motion-v2-preview-04.mp4","parents":[folder["id"]]},media_body=MediaFileUpload("motion-preview.mp4",mimetype="video/mp4",resumable=True),fields="id,webViewLink").execute()
           link=result.get("webViewLink") or "https://drive.google.com/file/d/"+result["id"]+"/view"
           with open(os.environ["GITHUB_STEP_SUMMARY"],"a") as f: f.write("[Watch private preview]("+link+")\n")
           print("Private Drive preview:",link)
