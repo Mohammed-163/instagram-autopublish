@@ -1,4 +1,4 @@
-"""Motion V2 prototype 02: independent deterministic scene compositor."""
+"""Motion V2 prototype 03: independent deterministic scene compositor."""
 import argparse, math, pathlib, subprocess
 from functools import lru_cache
 from PIL import Image, ImageDraw, ImageFont, features
@@ -9,7 +9,7 @@ p.add_argument("--audio",type=pathlib.Path)
 a=p.parse_args()
 assert features.check_feature("raqm")
 W,H,FPS,D=1080,1920,60,24
-DARK=(17,23,24); IVORY=(243,237,222); GOLD=(190,149,76); GREEN=(28,65,55)
+DARK=(16,23,39); IVORY=(239,242,247); GOLD=(185,135,60); GREEN=(38,65,111)
 def clamp(x):return max(0,min(1,x))
 def smooth(x):x=clamp(x);return x*x*(3-2*x)
 def out(x):return 1-(1-clamp(x))**3
@@ -53,42 +53,42 @@ def scene(i,t):
             y=420+j*23
             d.rounded_rectangle((105,y,540-gap,y+10),5,fill=mix(bg,ink,.25+j*.12))
             d.rounded_rectangle((540+gap,y,975,y+10),5,fill=mix(bg,ink,.25+j*.12))
-        text(im,"حين تضيق بك الدنيا",760,98,ink,t,.12,dx=130)
-        text(im,"لا تفقد",935,112,ink,t,.65,dx=-130)
-        text(im,"الأمل",1120,190,GREEN,t,1.05)
+        text(im,"حين يثقل قلبك الهم",760,98,ink,t,.12,dx=130)
+        text(im,"أين تجد",935,112,ink,t,.65,dx=-130)
+        text(im,"الطمأنينة؟",1120,190,GREEN,t,1.05)
     elif i==1:
-        # Full verse appears as a single timed unit; no glyph distortion.
+        # Exact Quranic excerpt, explicitly labeled as part of verse 28.
         q=out(t/1.2)
         for j in range(4):
             r=100+j*57+q*35
             d.arc((540-r,450-r,540+r,450+r),-90+t*35+j*40,100+t*35+j*40,fill=mix(bg,GOLD,.35+j*.15),width=4)
-        text(im,"فَإِنَّ مَعَ الْعُسْرِ يُسْرًا",945,99,ink,t,.15)
-        text(im,"سورة الشرح · الآية ٥",1150,49,GOLD,t,.7)
+        text(im,"أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ",945,86,ink,t,.15)
+        text(im,"سورة الرعد · من الآية ٢٨",1150,49,GOLD,t,.7)
     elif i==2:
         # Split-screen typography with kinetic bars and a widening path.
         q=smooth(t/2)
         for j in range(7):
             y=400+j*20; length=35+j*22+q*170
             d.rounded_rectangle((540-length,y,540+length,y+9),4,fill=mix(bg,GOLD,.25+j*.09))
-        text(im,"ليس العسر",750,110,ink,t,.1,dx=170)
-        text(im,"نهاية الطريق",930,114,ink,t,.6,dx=-170)
-        text(im,"فالله قادر على تيسير أمرك",1140,65,ink,t,1.25)
+        text(im,"وسط ضجيج الحياة",750,110,ink,t,.1,dx=170)
+        text(im,"عد إلى ذكر الله",930,114,ink,t,.6,dx=-170)
+        text(im,"واستعن به في كل أمر",1140,65,ink,t,1.25)
     elif i==3:
         q=out(t/1.5)
         for j in range(8):
             x=540+(j-3.5)*85*q;y=470+40*math.cos(j*.7+t)
             d.ellipse((x-10,y-10,x+10,y+10),fill=mix(bg,GREEN,.45+.06*j))
-        text(im,"الله لطيف بعباده",780,113,GREEN,t,.1)
-        text(im,"فلا تيأس من رحمته",1000,92,ink,t,.7,dx=120)
-        text(im,"وخذ بالأسباب وتوكّل عليه",1180,65,ink,t,1.25,dx=-120)
+        text(im,"الله قريب من عباده",780,113,GREEN,t,.1)
+        text(im,"اذكره بقلب حاضر",1000,92,ink,t,.7,dx=120)
+        text(im,"وادعه بثقة ورجاء",1180,65,ink,t,1.25,dx=-120)
     else:
         q=smooth(t/2)
         for j in range(4):
             r=45+j*42+q*70
             d.arc((540-r,470-r,540+r,470+r),t*25+j*40,t*25+j*40+235,fill=mix(bg,GOLD,.35+j*.15),width=3)
-        text(im,"فَإِنَّ مَعَ الْعُسْرِ يُسْرًا",850,99,ink,t,.05)
-        text(im,"سورة الشرح · ٥",1030,48,GOLD,t,.35)
-        text(im,"تذكّرها حين يثقل عليك الطريق",1210,61,ink,t,.8)
+        text(im,"أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ",850,86,ink,t,.05)
+        text(im,"سورة الرعد · من الآية ٢٨",1030,48,GOLD,t,.35)
+        text(im,"اجعل لذكر الله نصيباً من يومك",1210,61,ink,t,.8)
     # Continuous moving accent and progress line.
     x=110+860*clamp(t/[4,5.5,5,5,4.5][i])
     d.line((110,1550,x,1550),fill=GOLD,width=5)
