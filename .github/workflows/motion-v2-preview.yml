@@ -50,7 +50,7 @@ jobs:
           if not creds.valid: creds.refresh(Request())
           drive=build("drive","v3",credentials=creds,cache_discovery=False)
           folder=drive.files().create(body={"name":"Motion V2 private previews","mimeType":"application/vnd.google-apps.folder"},fields="id").execute()
-          result=drive.files().create(body={"name":"motion-v2-preview-01.mp4","parents":[folder["id"]]},media_body=MediaFileUpload("motion-preview.mp4",mimetype="video/mp4",resumable=True),fields="id,webViewLink").execute()
+          result=drive.files().create(body={"name":"motion-v2-preview-02.mp4","parents":[folder["id"]]},media_body=MediaFileUpload("motion-preview.mp4",mimetype="video/mp4",resumable=True),fields="id,webViewLink").execute()
           link=result.get("webViewLink") or "https://drive.google.com/file/d/"+result["id"]+"/view"
           with open(os.environ["GITHUB_STEP_SUMMARY"],"a") as f: f.write("[Watch private preview]("+link+")\n")
           print("Private Drive preview:",link)
