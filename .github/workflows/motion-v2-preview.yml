@@ -1,0 +1,36 @@
+name: Motion V2 Preview
+on:
+  push:
+    branches: [experiment/motion-engine-v2]
+    paths:
+      - '.github/workflows/motion-v2-preview.yml'
+      - 'experiments/motion_v2/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  preview:
+    if: github.ref == 'refs/heads/experiment/motion-engine-v2'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install renderer
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-hosny-amiri
+          python -m pip install Pillow==11.3.0
+      - name: Render silent review video
+        run: |
+          FONT="$(fc-match -f '%{file}' 'Amiri:style=Regular')"
+          test -f "$FONT"
+          python experiments/motion_v2/render.py --font "$FONT" --output motion-preview.mp4
+          ffprobe -v error -show_streams -show_format -of json motion-preview.mp4 > preview-metadata.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: motion-v2-preview
+          path: |
+            motion-preview.mp4
+            preview-metadata.json
+          if-no-files-found: error
+          retention-days: 14
