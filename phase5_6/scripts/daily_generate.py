@@ -47,6 +47,16 @@ def _prepare_caption_and_hashtags(caption: str, hashtags, verse: dict) -> tuple[
     ayah_text = str(verse.get("text", "")).strip()
     surah, first_ayah, last_ayah = verse_reference_parts(verse)
 
+    # The model can echo a bare bracketed verse marker or a source with no chapter/name.
+    caption = re.sub(
+        r"(?m)^[ \t]*(?:\{[ \t]*(?:نص[ \t]+)?(?:آية|اية|الآية|الاية)[ \t]*\}"
+        r"|\[[ \t]*(?:نص[ \t]+)?(?:آية|اية|الآية|الاية)[ \t]*\])"
+        r"(?:[ \t]*\([ \t]*[:：][ \t]*\d{1,3}[ \t]*\))?[ \t]*$",
+        "",
+        caption,
+    )
+    caption = re.sub(r"(?m)^[ \t]*\([ \t]*[:：][ \t]*\d{1,3}[ \t]*\)[ \t]*$", "", caption)
+
     # The authoritative verse and reference are appended below from the catalogue.
     caption = re.sub(
         r"[\[\(\{]?\s*(?:\u0646\u0635\s+)?"
