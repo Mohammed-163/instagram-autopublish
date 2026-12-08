@@ -67,6 +67,18 @@ def _prepare_caption_and_hashtags(caption: str, hashtags, verse: dict) -> tuple[
         flags=re.IGNORECASE,
     )
     if ayah_text:
+        # Only compare whole lines; the authoritative verse is appended below.
+        def verse_line_key(line: str) -> str:
+            line = re.sub(r"[\u0610-\u061a\u0640\u064b-\u065f\u0670\u06d6-\u06ed]", "", line)
+            line = line.strip().strip("﴿﴾«»\"'،.!؟").strip()
+            return re.sub(r"\s+", " ", line)
+
+        key = verse_line_key(ayah_text)
+        duplicate_keys = {key} if key else set()
+        # A generator may drop the alif after the leading waw, e.g. والأرض → ولأرض.
+        if key.startswith("وال") and len(key) >= 24:
+            duplicate_keys.add("و" + key[2:])
+        caption = "\n".join(line for line in caption.split("\n") if verse_line_key(line) not in duplicate_keys)
         caption = caption.replace(ayah_text, " ")
         caption = re.sub(r"[\ufd3f\ufd3e\u06de]", "", caption)
 
