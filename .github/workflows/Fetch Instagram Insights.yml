@@ -27,6 +27,10 @@ jobs:
           GOOGLE_SERVICE_ACCOUNT_JSON_B64: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON_B64 }}
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
           IG_BUSINESS_ID: ${{ secrets.IG_BUSINESS_ID }}
+          IG_AUTH_MODE: ${{ vars.IG_AUTH_MODE }}
+          IG_LOGIN_ACCESS_TOKEN: ${{ secrets.IG_LOGIN_ACCESS_TOKEN }}
+          IG_LOGIN_ACCOUNT_ID: ${{ vars.IG_LOGIN_ACCOUNT_ID }}
+          IG_EXPECTED_USERNAME: ${{ vars.IG_EXPECTED_USERNAME }}
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           LEARNING_LAYER_DATABASE_URL: ${{ secrets.DATABASE_URL }}
