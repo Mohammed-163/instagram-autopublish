@@ -1,24 +1,13 @@
-"""
-Token refresh — runs on its own schedule every config.TOKEN_REFRESH_INTERVAL_DAYS
-days (independent from monthly_task.py).
+"""Refresh Instagram Login tokens on the existing weekly dispatch.
 
-Why this is its own script:
-Previously the Meta long-lived-token renewal only happened as step 1 of the
-monthly planning task (monthly_task.py) — a 7-step job that also calls
-Gemini and Pixabay and writes to Sheets. If ANY later step in that job (or
-the job itself) failed to even run for a given month (infra hiccup, Actions
-outage, a broken monthly_task.yml, etc.), the token could go unrenewed for a
-much longer stretch, and since long-lived tokens expire in ~60 days, that's
-a real risk of everything going dark with almost no warning.
-
-This script exchanges the token, checks account readability, and updates the
-GitHub secret. Best-effort Meta metadata separately reports whether the
-effective deadline moved; a successful exchange alone is not proof.
+Instagram Login has a dedicated refresh grant. Legacy Facebook exchange is
+retained by default, but an exchange alone does not prove a later expiry.
+The staged verify-only path performs no writes and never publishes.
 """
 import base64
 import os
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import requests
 
@@ -26,7 +15,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from lib import config
 from lib.error_handler import CriticalError
-from lib.instagram_client import InstagramClient, InstagramAPIError
+from lib.instagram_client import InstagramClient, InstagramAPIError, auth_mode
 from lib.telegram_notifier import TelegramNotifier
 from lib.token_health import TokenHealth, inspect_token, renewal_summary
 
@@ -72,7 +61,68 @@ def _try_token_audit(label: str, app_id: str, app_secret: str, token: str) -> To
         return None
 
 
+def run_instagram_login(*, verify_only: bool):
+    """Probe or refresh a separately provisioned Instagram Login credential."""
+    token = config.require_env("IG_LOGIN_ACCESS_TOKEN")
+    account_id = config.require_env("IG_LOGIN_ACCOUNT_ID")
+    username = config.require_env("IG_EXPECTED_USERNAME")
+    current = InstagramClient(token, account_id, mode="instagram")
+    current.verify_account(username)
+    current.verify_publishing_access()
+    if verify_only:
+        recent = current._request("GET", f"{account_id}/media", params={"fields": "id,media_type", "limit": 10})
+        media_id = next((item["id"] for item in recent.get("data", [])
+                         if item.get("media_type") == "VIDEO" and item.get("id")), None)
+        if media_id is None:
+            print("Instagram Login account and quota read verified; no recent video to probe insights.")
+        else:
+            result = current._request("GET", f"{media_id}/insights", params={"metric": "reach"})
+            if not any(item.get("name") == "reach" for item in result.get("data", [])):
+                raise InstagramAPIError("Instagram did not return the requested reach metric")
+            print("Instagram Login account, quota and sample insights read verified; no changes.")
+        return None
+
+    # Resolve writer configuration before asking Meta to refresh.
+    pat, repo = (config.require_env(key) for key in ("GH_PAT", "GH_REPO"))
+    started_at = datetime.now(timezone.utc)
+    new_token, lifetime = InstagramClient.refresh_instagram_login(token)
+    candidate = InstagramClient(new_token, account_id, mode="instagram")
+    candidate.verify_account(username)
+    candidate.verify_publishing_access()
+    update_github_secret(pat, repo, "IG_LOGIN_ACCESS_TOKEN", new_token)
+    deadline = started_at + timedelta(seconds=lifetime)
+    return deadline.strftime("%Y-%m-%d %H:%M UTC")
+
+
 def main():
+    verify_only = config.optional_env("IG_VERIFY_ONLY") == "true"
+    if verify_only:
+        try:
+            run_instagram_login(verify_only=True)
+        except InstagramAPIError as exc:
+            print(f"Instagram Login preflight failed: {exc} ({exc.diagnostic()})")
+            sys.exit(1)
+        except config.MissingEnvVarError as exc:
+            print(exc)
+            sys.exit(1)
+        return
+
+    if auth_mode() == "instagram":
+        notifier = TelegramNotifier(config.require_env("TELEGRAM_BOT_TOKEN"), config.require_env("TELEGRAM_CHAT_ID"))
+        try:
+            deadline = run_instagram_login(verify_only=False)
+        except InstagramAPIError as exc:
+            title, instruction = exc.access_alert()
+            notifier.alert_critical(title, f"{instruction} ({exc.diagnostic()})")
+            sys.exit(1)
+        except Exception as exc:
+            print(f"Instagram Login refresh/storage failed ({type(exc).__name__}).")
+            notifier.alert_critical("فشل التجديد التلقائي لإنستغرام", "راجع تشغيل مهمة التجديد؛ لم يُثبت الحفظ.")
+            sys.exit(1)
+        print(f"Instagram Login renewed, verified and stored; estimated expiry {deadline}.")
+        notifier.send(f"تم تجديد توكن Instagram تلقائيًا وحفظه بعد التحقق. الانتهاء المقدّر: {deadline}.")
+        return
+
     config.check_required_env_vars(REQUIRED_VARS)
     notifier = TelegramNotifier(config.require_env("TELEGRAM_BOT_TOKEN"), config.require_env("TELEGRAM_CHAT_ID"))
 

@@ -264,6 +264,8 @@ class TestSecretConsistency:
         unknown = found - self.EXPECTED_SECRETS
         # Allow DATABASE_URL as an additional optional secret
         unknown.discard("DATABASE_URL")
+        # Optional credential for the separately staged Instagram Login mode.
+        unknown.discard("IG_LOGIN_ACCESS_TOKEN")
         # Phase-specific DB vars are optional overrides (if set, they must be GitHub Secrets)
         unknown.discard("LEARNING_LAYER_DATABASE_URL")
         unknown.discard("KCL_DATABASE_URL")

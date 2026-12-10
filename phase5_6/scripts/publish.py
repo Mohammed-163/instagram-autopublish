@@ -30,7 +30,6 @@ class PostPublished:
 
 REQUIRED_VARS = [
     "GOOGLE_SHEET_ID", "GOOGLE_DRIVE_FOLDER_ID",
-    "IG_ACCESS_TOKEN", "IG_BUSINESS_ID",
     "TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID",
 ]
 
@@ -55,15 +54,13 @@ def main():
             f"لن يُعاد نشره تلقائياً لتفادي التكرار.",
         )
 
-    ig_token = config.require_env("IG_ACCESS_TOKEN")
-    ig_business_id = config.require_env("IG_BUSINESS_ID")
-    ig = InstagramClient(ig_token, ig_business_id)
-
-    if not ig.verify_token():
-        notifier.alert_critical(
-            "توكن Instagram متوقف أو غير صالح",
-            "فشل نشر أي منشور حتى يُصلح التوكن يدوياً. تحقق من IG_ACCESS_TOKEN.",
-        )
+    ig = InstagramClient.from_env()
+    try:
+        expected_username = config.require_env("IG_EXPECTED_USERNAME") if ig.mode == "instagram" else None
+        ig.verify_account(expected_username)
+    except InstagramAPIError as exc:
+        title, instruction = exc.access_alert()
+        notifier.alert_critical(title, f"{instruction} ({exc.diagnostic()})")
         sys.exit(1)
 
     now_iso = datetime.utcnow().isoformat()

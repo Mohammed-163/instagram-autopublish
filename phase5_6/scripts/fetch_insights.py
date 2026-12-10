@@ -230,13 +230,15 @@ def _initialize_learning():
 
 
 def main():
-    config.check_required_env_vars(["GOOGLE_SHEET_ID", "IG_ACCESS_TOKEN", "IG_BUSINESS_ID"])
+    config.check_required_env_vars(["GOOGLE_SHEET_ID"])
     sheets = SheetsClient(config.load_sheets_service_account_json(), config.require_env("GOOGLE_SHEET_ID"))
     if sheets.is_paused():
         print("System is paused. Exiting.")
         return
 
-    ig = InstagramClient(config.require_env("IG_ACCESS_TOKEN"), config.require_env("IG_BUSINESS_ID"))
+    ig = InstagramClient.from_env()
+    if ig.mode == "instagram":
+        ig.verify_account(config.require_env("IG_EXPECTED_USERNAME"))
     factory = _initialize_learning()
     fetched = 0
     failed = 0

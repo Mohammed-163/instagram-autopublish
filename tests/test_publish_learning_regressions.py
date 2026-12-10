@@ -18,7 +18,7 @@ def test_stale_publication_is_reported_without_ready_posts(monkeypatch):
     monkeypatch.setattr(publish.config, "load_sheets_service_account_json", lambda: "{}")
     monkeypatch.setattr(publish, "TelegramNotifier", lambda *_: notifier)
     monkeypatch.setattr(publish, "SheetsClient", lambda *_: sheets)
-    monkeypatch.setattr(publish, "InstagramClient", lambda *_: ig)
+    monkeypatch.setattr(publish.InstagramClient, "from_env", lambda: ig)
     publish.main()
     notifier.alert_critical.assert_called_once()
     ig.publish_container.assert_not_called()
@@ -35,7 +35,7 @@ def test_failed_final_publish_preserves_reservation(monkeypatch):
     monkeypatch.setattr(publish.config, "load_drive_oauth_token_json", lambda: "{}")
     monkeypatch.setattr(publish, "TelegramNotifier", lambda *_: notifier)
     monkeypatch.setattr(publish, "SheetsClient", lambda *_: sheets)
-    monkeypatch.setattr(publish, "InstagramClient", lambda *_: ig)
+    monkeypatch.setattr(publish.InstagramClient, "from_env", lambda: ig)
     monkeypatch.setattr(publish, "DriveClient", lambda *_: drive)
     with pytest.raises(SystemExit):
         publish.main()

@@ -2,6 +2,11 @@ name: Token Refresh — Meta/Instagram (Weekly)
 
 on:
   workflow_dispatch:
+    inputs:
+      verify_only:
+        description: "Read-only check of staged Instagram Login; never refreshes, writes or publishes"
+        type: boolean
+        default: false
 
 concurrency:
   group: token-refresh
@@ -33,6 +38,11 @@ jobs:
           FB_APP_SECRET:      ${{ secrets.FB_APP_SECRET }}
           IG_ACCESS_TOKEN:    ${{ secrets.IG_ACCESS_TOKEN }}
           IG_BUSINESS_ID:     ${{ secrets.IG_BUSINESS_ID }}
+          IG_AUTH_MODE: ${{ vars.IG_AUTH_MODE }}
+          IG_LOGIN_ACCESS_TOKEN: ${{ secrets.IG_LOGIN_ACCESS_TOKEN }}
+          IG_LOGIN_ACCOUNT_ID: ${{ vars.IG_LOGIN_ACCOUNT_ID }}
+          IG_EXPECTED_USERNAME: ${{ vars.IG_EXPECTED_USERNAME }}
+          IG_VERIFY_ONLY: ${{ inputs.verify_only }}
           GH_PAT:             ${{ secrets.GH_PAT }}
           GH_REPO:            ${{ github.repository }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
@@ -40,7 +50,7 @@ jobs:
         run: python -m phase5_6.scripts.refresh_token
 
       - name: Notify failure (token may still be valid — check expiry)
-        if: failure()
+        if: failure() && !inputs.verify_only
         uses: appleboy/telegram-action@master
         with:
           to:    ${{ secrets.TELEGRAM_CHAT_ID }}
