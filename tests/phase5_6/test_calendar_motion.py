@@ -68,11 +68,11 @@ def test_gemini_copy_and_analysis_run_independent_models():
     from phase5_6.lib.gemini_client import GeminiClient
     copy = GeminiClient(["not-a-real-key"])
     analysis = GeminiClient(["not-a-real-key"], analysis=True)
-    assert copy._preferred_model == "gemini-4-hydrogen"
+    assert copy._preferred_model == "gemini-3.8-flash"
     assert "gemini-3.8-flash" in copy._engine.models
     assert not any(m in copy._engine.models for m in ("gemini-4-carbon","gemini-4-neon"))
     assert analysis._preferred_model == "gemini-3.5-flash-lite"
-    assert "gemini-4-hydrogen" not in analysis._engine.models
+    assert "gemini-3.8-flash" not in analysis._engine.models
     for client in (copy, analysis):
         client._engine.generate = Mock(return_value='{}')
         assert client._call_with_fallback("test") == "{}"
