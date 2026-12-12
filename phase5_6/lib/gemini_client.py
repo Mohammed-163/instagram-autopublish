@@ -47,10 +47,10 @@ class GeminiClient:
     """
 
     def __init__(self, api_keys: list, image_check_key: str = "", *, analysis: bool = False):
-        text_models = ["gemini-4-hydrogen", "gemini-3.8-flash", *FREE_MODELS]
+        text_models = ["gemini-3.8-flash", *FREE_MODELS]
         allowed = FREE_MODELS if analysis else text_models
         primary = config.LEARNING_MODEL if analysis else config.DEFAULT_TEXT_MODEL
-        fallback = "gemini-3.5-flash-lite" if analysis else "gemini-4-hydrogen"
+        fallback = "gemini-3.5-flash-lite" if analysis else "gemini-3.8-flash"
         self._preferred_model = primary if primary in allowed else fallback
         models = list(dict.fromkeys([self._preferred_model, *allowed]))
         self._engine = GeminiRotationEngine(
