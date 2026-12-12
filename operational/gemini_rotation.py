@@ -402,6 +402,7 @@ class GeminiRotationEngine:
         self,
         seen_pairs: Dict[str, int],
         max_retries: int,
+        preferred_model: str | None = None,
     ) -> Optional[Tuple[int, str]]:
         """
         Return the (key_index, model_name) pair with the highest priority score.
@@ -440,7 +441,7 @@ class GeminiRotationEngine:
             return None
 
         # Sort: highest score first; ties broken by key_idx then model_idx
-        candidates.sort(key=lambda c: (-c[0], c[1], c[2]))
+        candidates.sort(key=lambda c: (c[3] != preferred_model, -c[0], c[1], c[2]))
         _, ki, _, model = candidates[0]
         return ki, model
 
@@ -451,6 +452,7 @@ class GeminiRotationEngine:
         prompt: str,
         generation_config: Optional[dict] = None,
         max_retries_per_pair: int = 2,
+        *, preferred_model: str | None = None,
     ) -> str:
         """
         Generate text using the healthiest available (key, model) pair.
@@ -475,7 +477,10 @@ class GeminiRotationEngine:
         max_iterations = len(self.api_keys) * len(self.models) * max_retries_per_pair
 
         for _iteration in range(max_iterations):
-            pair = self._select_best_pair(seen_pairs, max_retries_per_pair)
+            pair = (
+                self._select_best_pair(seen_pairs, max_retries_per_pair, preferred_model)
+                if preferred_model else self._select_best_pair(seen_pairs, max_retries_per_pair)
+            )
             if pair is None:
                 break   # no eligible candidates remain
 

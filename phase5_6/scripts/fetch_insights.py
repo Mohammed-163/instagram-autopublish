@@ -17,13 +17,29 @@ from sqlalchemy import inspect, text
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from lib import config
+from lib.calendar_motion import pilot_row
 from lib.curated_hadith import HADITH_STYLE
 from lib.storybeat_pilot import STORYBEAT_STYLE, STORYBEAT_FALLBACK_STYLE
 from lib.instagram_client import InstagramClient, InstagramAPIError
 from lib.sheets_client import SheetsClient
 
 MILESTONES = (("1h", 1), ("2h", 2), ("6h", 6), ("24h", 24), ("3d", 72), ("7d", 168))
+PILOT_HOURLY_MILESTONES = tuple((f"{hour}h", hour) for hour in range(1, 25))
+STANDARD_PERIODS = {period for period, _ in MILESTONES}
 MAX_SNAPSHOT_DELAY = timedelta(minutes=30)
+
+
+def due_milestones(row, published_at, now):
+    milestones = MILESTONES
+    if pilot_row(row):
+        milestones = PILOT_HOURLY_MILESTONES + MILESTONES[-2:]
+    return [
+        (period, published_at + timedelta(hours=hours))
+        for period, hours in milestones
+        if published_at + timedelta(hours=hours) <= now
+        <= published_at + timedelta(hours=hours) + MAX_SNAPSHOT_DELAY
+    ]
+
 INSIGHTS_METRICS = ("reach", "saved", "likes", "comments", "shares", "views", "total_interactions")
 # Keep IG Media Insights names and native numeric units in metrics_json:
 # average watch time is milliseconds; skip rate is Meta's first-three-second rate
@@ -243,6 +259,7 @@ def main():
     fetched = 0
     failed = 0
     seen = set()
+    mirrored = None
     try:
         from phase8_learning.database.models import LearningObservationModel
 
@@ -257,17 +274,23 @@ def main():
                 continue
             seen.add(media_id)
             now = datetime.now(timezone.utc)
-            candidates = [
-                (period, published_at + timedelta(hours=hours))
-                for period, hours in MILESTONES
-                if published_at + timedelta(hours=hours) <= now
-                <= published_at + timedelta(hours=hours) + MAX_SNAPSHOT_DELAY
-            ]
+            candidates = due_milestones(row, published_at, now)
             if not candidates:
                 continue
             period, target_at = candidates[0]
+            supplemental = period not in STANDARD_PERIODS
             try:
-                if period in _read_snapshots(factory.engine, media_id):
+                if supplemental:
+                    # Supplemental pilot readings live only in the reporting sheet,
+                    # never in automated learning or the fixed DB milestone schema.
+                    if mirrored is None:
+                        mirrored = {
+                            (str(r.get("media_id", "")), r.get("snapshot_period"))
+                            for r in sheets.get_all_post_performance()
+                        }
+                    if (media_id, period) in mirrored:
+                        continue
+                elif period in _read_snapshots(factory.engine, media_id):
                     continue
                 metrics, media_type = fetch_media_insights(ig, media_id)
                 if metrics is None:
@@ -286,14 +309,15 @@ def main():
                     if period == "24h" else {}
                 )
                 row = {**row, "media_id": media_id}
-                with factory.new_session() as session, session.begin():
-                    if not _save_snapshot(session, row, period, target_at, captured_at, {**metrics, **retention}):
-                        continue
-                    # Preserve raw hadith performance; do not feed this one-off
-                    # exception into the automated Quran content learning layer.
-                    if row.get("visual_style") not in (HADITH_STYLE, STORYBEAT_STYLE, STORYBEAT_FALLBACK_STYLE):
-                        _persist_learning(session, row, period, metrics, captured_at)
-                fetched += 1
+                if not supplemental:
+                    with factory.new_session() as session, session.begin():
+                        if not _save_snapshot(session, row, period, target_at, captured_at, {**metrics, **retention}):
+                            continue
+                        # Preserve raw hadith performance; do not feed this one-off
+                        # exception into the automated Quran content learning layer.
+                        if row.get("visual_style") not in (HADITH_STYLE, STORYBEAT_STYLE, STORYBEAT_FALLBACK_STYLE):
+                            _persist_learning(session, row, period, metrics, captured_at)
+                    fetched += 1
             except Exception as exc:
                 failed += 1
                 print(f"Could not measure row {row_index}/{period}: {type(exc).__name__}")
@@ -314,8 +338,15 @@ def main():
                     "background_query": row.get("background_query", ""),
                     "music_file": row.get("music_file", ""), "visual_style": row.get("visual_style", ""),
                 })
+                if supplemental:
+                    mirrored.add((media_id, period))
+                    fetched += 1
             except Exception as exc:
-                print(f"Database saved row {row_index}/{period}; sheet mirror failed: {type(exc).__name__}")
+                if supplemental:
+                    failed += 1
+                    print(f"Pilot hourly reading {row_index}/{period} could not be saved: {type(exc).__name__}.")
+                else:
+                    print(f"Database saved row {row_index}/{period}; sheet mirror failed: {type(exc).__name__}")
     finally:
         factory.engine.dispose()
     if failed:

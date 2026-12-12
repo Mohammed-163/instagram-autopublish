@@ -48,6 +48,9 @@ jobs:
           print('All schemas OK')
           "
 
+      - name: Install Arabic renderer fonts
+        run: sudo apt-get update && sudo apt-get install -y fonts-noto-core
+
       - name: Run test suite
         env:
           ALLOW_SQLITE_FALLBACK:       "true"

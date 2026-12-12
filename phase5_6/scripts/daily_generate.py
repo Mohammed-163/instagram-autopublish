@@ -16,6 +16,7 @@ import pytz
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from lib import config
+from lib.calendar_motion import STYLE as CALENDAR_STYLE, pilot_slot as calendar_slot, render_motion
 from lib.curated_hadith import HADITH_STYLE, selected_curated_hadith
 from lib.error_handler import handle_unexpected, CriticalError, RecoverableError
 from lib.gemini_client import GeminiClient, AllKeysExhaustedError, ImageVettingError
@@ -327,6 +328,8 @@ def main():
 
         if args.dry_run:
             print(f"[DRY RUN] Would generate {post_count} post(s) for {date_str} from weekly plan {week_start}")
+            if calendar_slot(date_str, 1, post_count) and (date_str, 1) not in history["post_indexes"]:
+                print("[DRY RUN] Slot 1 calendar motion; slot 2 stays legacy.")
             if storybeat_enabled and (date_str, 1) not in history["post_indexes"]:
                 print("[DRY RUN] Would replace slot 1 with the held-out two-beat Quran Reel")
             for slot, curated in curated_slots.items():
@@ -351,8 +354,9 @@ def main():
                 if (date_str, i) in history["post_indexes"]:
                     print(f"✓ Post slot {date_str} #{i} already exists; skipping to prevent duplicate generation.")
                     continue
-                curated = curated_slots[i]
-                storybeat = storybeat_enabled and i == 1 and not curated
+                calendar_motion = calendar_slot(date_str, i, post_count)
+                curated = curated_slots[i] if not calendar_motion else None
+                storybeat = storybeat_enabled and i == 1 and not curated and not calendar_motion
                 if storybeat:
                     verse, content = storybeat_content()
                     planned_topic = "مساندة من يثقل عليه يومه"
@@ -421,7 +425,7 @@ def main():
                     source_text = verse["text"]
                     ayah_key = verse["key"]
                     ayah_text = source_text
-                    visual_style = experiment_style(variant)
+                    visual_style = CALENDAR_STYLE if calendar_motion else experiment_style(variant)
 
                 # ── Step 6/7: Validate ALL required fields ──────────────────
                 # This gate must run before ANY media operation so that a bad
@@ -445,12 +449,21 @@ def main():
                     final_pixabay_query = content["pixabay_query"]
                     if visual_mood:
                         final_pixabay_query = f"{final_pixabay_query} {visual_mood}"
-                    bg_path = _fetch_vetted_background(
-                        pixabay, gemini, final_pixabay_query, topic_summary, tmpdir,
-                    )
-
                     output_filename = f"post_{date_str}_{i}.mp4"
-                    weights = None if curated else json.loads(plan.get("music_weights_json") or "{}")
+                    if calendar_motion:
+                        done, two = sheets.calendar_publication_status(now.date())
+                        video_path = render_motion(
+                            os.path.join(tmpdir, output_filename), day=now.date(),
+                            completed=done, double=two, verse=source_text,
+                            reference=verse_reference, hook=content["hook_line"],
+                            reflection=content["fact_line"],
+                        )
+                        music_filename = ""
+                    else:
+                        bg_path = _fetch_vetted_background(
+                            pixabay, gemini, final_pixabay_query, topic_summary, tmpdir,
+                        )
+                    weights = None if curated or calendar_motion else json.loads(plan.get("music_weights_json") or "{}")
                     if storybeat:
                         try:
                             video_path, music_filename = video_creator.build_storybeat_video(
@@ -461,7 +474,7 @@ def main():
                             # Keep the existing slot even if the optional render fails.
                             visual_style = STORYBEAT_FALLBACK_STYLE
                             print(f"Storybeat render fell back to static ({type(exc).__name__}).")
-                    if not storybeat or visual_style == STORYBEAT_FALLBACK_STYLE:
+                    if not calendar_motion and (not storybeat or visual_style == STORYBEAT_FALLBACK_STYLE):
                         video_path, music_filename = video_creator.build_post_video(
                             bg_path, source_text, verse_reference,
                             content["fact_line"], tmpdir, output_filename,
