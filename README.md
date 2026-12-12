@@ -12,7 +12,7 @@ a date only after two distinct live media IDs are recorded. Both pilot posts
 have hourly reporting checkpoints through hour 24; comparison-only
 supplementary readings do not enter automated learning.
 
-Publishing copy prefers the standard free-tier Gemini 4 Hydrogen model;
+Publishing copy prefers the standard free-tier Gemini 3.8 Flash model;
 if its key/model is unavailable it uses free-model fallback. Image vetting
 and weekly planning use the lighter Flash-Lite tier. No paid-only models are
 added; actual API access depends on the repository's configured Gemini project.
@@ -304,14 +304,14 @@ each other**.  Changing `ROTATION_MODELS` does **not** affect
 
 | Variable | Default | Purpose |
 |----------|---------|---------|
-| `DEFAULT_TEXT_MODEL` | `gemini-3.5-flash-lite` | All general text generation tasks |
+| `DEFAULT_TEXT_MODEL` | `gemini-3.8-flash` | All general text generation tasks |
 | `IMAGE_VETTING_MODEL` | `gemini-3.5-flash-lite` | Image selection / moderation only |
 | `LEARNING_MODEL` | `gemini-3.5-flash` | Learning-layer / analysis tasks |
 | `ROTATION_MODELS` | `gemini-3.1-flash-lite,...` | **Rotation engine tiebreaker order only** |
 
 ```bash
 # .env — all four may be set independently
-DEFAULT_TEXT_MODEL=gemini-3.5-flash-lite
+DEFAULT_TEXT_MODEL=gemini-3.8-flash
 IMAGE_VETTING_MODEL=gemini-3.5-flash-lite
 LEARNING_MODEL=gemini-3.5-flash
 ROTATION_MODELS=gemini-3.1-flash-lite,gemini-3.5-flash-lite,gemini-3.5-flash,gemini-3.6-flash
@@ -401,7 +401,7 @@ GitHub Actions runs.
 | `GEMINI_API_KEY_2` | — | Secondary rotation key |
 | `GEMINI_API_KEY_3` | — | Tertiary rotation key |
 | `GEMINI_API_KEY_IMAGE_CHECK` | — | Dedicated key for image vetting (never competes with text quota) |
-| `DEFAULT_TEXT_MODEL` | `gemini-3.5-flash-lite` | Model for all text generation tasks |
+| `DEFAULT_TEXT_MODEL` | `gemini-3.8-flash` | Model for all text generation tasks |
 | `IMAGE_VETTING_MODEL` | `gemini-3.5-flash-lite` | Model for image selection / moderation |
 | `LEARNING_MODEL` | `gemini-3.5-flash` | Model for learning-layer tasks |
 | `ROTATION_MODELS` | `gemini-3.1-flash-lite,...` | Rotation engine tiebreaker order **only** |
