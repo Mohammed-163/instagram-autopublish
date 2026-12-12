@@ -42,17 +42,19 @@ class GeminiClient:
     """
     Drop-in replacement backed by GeminiRotationEngine.
 
-    Rotation order (free-tier only):
-        Key 1 → gemini-3.8-flash → gemini-3.5-flash-lite → gemini-3.1-flash-lite
-        Key 2 → (same model order)
-        Key 3 → (same model order)
+    Publishing copy prefers the strongest verified free model; analysis
+    uses the cheaper stable Flash-Lite tier with independent fallbacks.
     """
 
-    def __init__(self, api_keys: list, image_check_key: str = ""):
+    def __init__(self, api_keys: list, image_check_key: str = "", *, analysis: bool = False):
+        text_models = ["gemini-4-hydrogen", "gemini-3.8-flash", *FREE_MODELS]
+        allowed = FREE_MODELS if analysis else text_models
+        primary = config.LEARNING_MODEL if analysis else config.DEFAULT_TEXT_MODEL
+        fallback = "gemini-3.5-flash-lite" if analysis else "gemini-4-hydrogen"
+        self._preferred_model = primary if primary in allowed else fallback
+        models = list(dict.fromkeys([self._preferred_model, *allowed]))
         self._engine = GeminiRotationEngine(
-            api_keys=api_keys,
-            models=FREE_MODELS,
-            image_check_key=image_check_key,
+            api_keys=api_keys, models=models, image_check_key=image_check_key,
         )
 
     @staticmethod
@@ -67,7 +69,7 @@ class GeminiClient:
         ):
             value = data.get(field)
             if isinstance(value, str):
-                data[field] = value.replace("باكر", "باجر")
+                data[field] = re.sub(r"(?<!\w)وثكل(?!\w)", "واتّكل", value.replace("باكر", "باجر"))
         return data
 
     # ------------------------------------------------------------------
@@ -76,7 +78,7 @@ class GeminiClient:
     def _call_with_fallback(self, prompt: str) -> str:
         """Try all key×model combos; raise AllKeysExhaustedError on total failure."""
         try:
-            return self._engine.generate(prompt)
+            return self._engine.generate(prompt, preferred_model=self._preferred_model)
         except AllCombinationsExhaustedError as exc:
             raise AllKeysExhaustedError(str(exc)) from exc
 
@@ -191,7 +193,8 @@ class GeminiClient:
 اكتب شرحاً قصيراً جداً (جملة عراقية واحدة، 8 إلى 16 كلمة) يشرح معنى الآية بلطف،
 من دون ادعاء أنها وعد دنيوي مضمون، ومن دون اختلاق تفسير أو حكم شرعي.
 اكتب باللهجة العراقية الطبيعية الواضحة، لا بالفصحى ولا بلهجة خليجية. إذا كان المقصود
-الغد فاستخدم «باجر» حصراً، ولا تستخدم «باكر» أو «غداً». راجع كل مفردة عامية قبل الإخراج.
+الغد فاستخدم «باجر» حصراً، ولا تستخدم «باكر» أو «غداً». اكتب «واتّكل على الله» بوضوح،
+ولا تبدّل التاء ثاءً. راجع كل مفردة عامية قبل الإخراج.
 اكتب hook_line من 5 إلى 12 كلمة باللهجة العراقية، يربط همّاً يومياً
 بموضوع الآية ويهيئ لها قبل ظهورها. مثال للرزق: «انت شايل هم رزقك؟ وربك يقول:».
 اتبع إرشادات أسلوب الهوك الواردة أعلاه إن وُجدت، لكن لا تنسخها حرفياً.

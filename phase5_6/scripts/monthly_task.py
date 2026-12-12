@@ -290,7 +290,7 @@ def main() -> None:
             config.optional_env("GEMINI_API_KEY_1"),
             config.optional_env("GEMINI_API_KEY_2"),
             config.optional_env("GEMINI_API_KEY_3"),
-        ])
+        ], analysis=True)
         generated = gemini.build_weekly_content_plan(performance, week_start.isoformat())
         rows = _build_rows(generated["posts"], week_start, time_policy, music_weights)
         sheets.archive_and_reset_plan(rows, f"week-{week_start.isoformat()}")

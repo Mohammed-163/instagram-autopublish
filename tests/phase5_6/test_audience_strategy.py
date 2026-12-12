@@ -84,7 +84,10 @@ def test_regular_strategy_unchanged_even_if_shadow_fails(monkeypatch, capsys):
         assert "raw_visual_style" not in performance["top_posts"][0]
         assert "captured_at" not in performance["top_posts"][0]
         return {"posts": [{"topic": f"topic-{i}"} for i in range(10)]}
-    monkeypatch.setattr(monthly_task, "GeminiClient", lambda *args: SimpleNamespace(build_weekly_content_plan=plan))
+    def strategy_client(*args, analysis):
+        assert analysis is True
+        return SimpleNamespace(build_weekly_content_plan=plan)
+    monkeypatch.setattr(monthly_task, "GeminiClient", strategy_client)
     def fail(*args):
         raise RuntimeError("must not log raw error message")
     monkeypatch.setattr(monthly_task, "audience_report", fail)

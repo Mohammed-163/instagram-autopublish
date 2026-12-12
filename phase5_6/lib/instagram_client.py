@@ -116,16 +116,18 @@ class InstagramClient:
         return _api_result(resp)
 
     # -- Publishing ---------------------------------------------------------
-    def create_reel_container(self, video_url: str, caption: str) -> str:
-        data = self._request(
-            "POST", f"{self.ig_business_id}/media",
-            params={
-                "media_type": "REELS",
-                "video_url": video_url,
-                "caption": caption,
-                "share_to_feed": "true",
-            },
-        )
+    def create_reel_container(self, video_url: str, caption: str, *, thumb_offset_ms: int | None = None) -> str:
+        params = {
+            "media_type": "REELS",
+            "video_url": video_url,
+            "caption": caption,
+            "share_to_feed": "true",
+        }
+        if thumb_offset_ms is not None:
+            if type(thumb_offset_ms) is not int or thumb_offset_ms < 0:
+                raise ValueError("Reel thumbnail offset must be non-negative milliseconds")
+            params["thumb_offset"] = str(thumb_offset_ms)
+        data = self._request("POST", f"{self.ig_business_id}/media", params=params)
         return data["id"]
 
     def check_container_status(self, container_id: str) -> str:

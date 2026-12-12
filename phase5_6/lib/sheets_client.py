@@ -134,6 +134,14 @@ class SheetsClient:
                 aligned_rows.append([values.get(header, "") for header in current_headers])
             current.append_rows(aligned_rows, value_input_option="RAW")
 
+    def calendar_publication_status(self, day):
+        from .calendar_motion import calendar_status
+
+        planned = self._ws(config.PLAN_HISTORY_TAB).get_all_records()
+        planned += self._ws(config.CURRENT_PLAN_TAB).get_all_records()
+        logged = self._ws(config.DAILY_LOG_TAB).get_all_records()
+        return calendar_status(day, planned, logged)
+
     # -- Daily log --------------------------------------------------------------
     def get_recent_topics(self, n: int | None = None) -> list:
         # Resolve the setting when called, not while importing this module.
@@ -279,7 +287,7 @@ class SheetsClient:
         except gspread.exceptions.WorksheetNotFound:
             ws = self._ws_or_create(config.POST_PERFORMANCE_TAB, config.POST_PERFORMANCE_HEADERS)
         ws = self._ensure_headers(config.POST_PERFORMANCE_TAB, config.POST_PERFORMANCE_HEADERS)
-        ordered = [row.get(h, "") for h in config.POST_PERFORMANCE_HEADERS]
+        ordered = [row.get(h, "") for h in ws.row_values(1)]
         ws.append_row(ordered, value_input_option="RAW")
 
     def get_all_post_performance(self) -> list:

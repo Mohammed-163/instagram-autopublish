@@ -11,6 +11,7 @@ from datetime import datetime
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from lib import config
+from lib.calendar_motion import thumbnail_offset
 from lib.instagram_client import InstagramClient, InstagramAPIError
 from lib.drive_client import DriveClient
 from lib.sheets_client import SheetsClient
@@ -108,7 +109,9 @@ def main():
             hashtags = row.get("hashtags", "")
             full_caption = f"{caption}\n\n{hashtags}".strip()
 
-            container_id = ig.create_reel_container(public_url, full_caption)
+            offset = thumbnail_offset(row)
+            cover_args = {} if offset is None else {"thumb_offset_ms": offset}
+            container_id = ig.create_reel_container(public_url, full_caption, **cover_args)
             ig.wait_for_container(container_id)
             publish_attempted = True
             media_id = ig.publish_container(container_id)

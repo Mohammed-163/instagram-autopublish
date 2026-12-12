@@ -105,6 +105,7 @@ POST_PERFORMANCE_HEADERS = [
     "hashtags", "media_id", "published_at", "fetched_at",
     "reach", "saved", "shares", "likes", "comments", "views",
     "ayah_key", "ayah_text", "iraqi_explanation", "music_file", "visual_style",
+    "snapshot_period", "target_at",
 ]
 
 CURRENT_PLAN_HEADERS = [
@@ -227,9 +228,9 @@ REQUIRED_IG_PERMISSION = "instagram_content_publish"
 # does NOT change DEFAULT_TEXT_MODEL, IMAGE_VETTING_MODEL, or LEARNING_MODEL.
 #
 # Default values:
-#   DEFAULT_TEXT_MODEL=gemini-3.8-flash
+#   DEFAULT_TEXT_MODEL=gemini-4-hydrogen
 #   IMAGE_VETTING_MODEL=gemini-3.5-flash-lite
-#   LEARNING_MODEL=gemini-3.8-flash
+#   LEARNING_MODEL=gemini-3.5-flash-lite
 #   ROTATION_MODELS=gemini-3.8-flash,gemini-3.5-flash-lite,gemini-3.1-flash-lite
 # ---------------------------------------------------------------------------
 import sys as _sys, os as _os
@@ -263,7 +264,7 @@ GEMINI_MODEL_ROTATION: list = ROTATION_MODELS
 # DEFAULT_TEXT_MODEL — general text generation
 # ---------------------------------------------------------------------------
 # Must be set independently; NEVER derived from ROTATION_MODELS.
-DEFAULT_TEXT_MODEL: str = _os.environ.get("DEFAULT_TEXT_MODEL", "gemini-3.8-flash")
+DEFAULT_TEXT_MODEL: str = _os.environ.get("DEFAULT_TEXT_MODEL", "gemini-4-hydrogen")
 
 # Legacy alias — kept so existing callers that reference GEMINI_MODEL_NAME
 # continue to work without modification.
@@ -282,7 +283,7 @@ IMAGE_VETTING_MODEL_NAME: str = IMAGE_VETTING_MODEL
 # ---------------------------------------------------------------------------
 # LEARNING_MODEL — learning layer / analysis tasks
 # ---------------------------------------------------------------------------
-LEARNING_MODEL: str = _os.environ.get("LEARNING_MODEL", "gemini-3.8-flash")
+LEARNING_MODEL: str = _os.environ.get("LEARNING_MODEL", "gemini-3.5-flash-lite")
 
 GEMINI_MAX_TOPIC_RETRIES = 2
 

@@ -2,6 +2,21 @@
 
 ## Instagram hopeful-verse publishing pipeline
 
+The optional calendar-motion renderer is selected only for slot 1 of the
+two-post Baghdad plan dated 2026-12-13. Slot 2 and all other dates keep the
+legacy renderer. Both pilot Reels request an actual ayah frame as their
+Instagram cover (8 seconds for calendar motion; 1 second for static video).
+Calendar motion uses procedural movement sounds only and ends on the
+reflection, with no branded outro. On dates with two posts the calendar checks
+a date only after two distinct live media IDs are recorded. Both pilot posts
+have hourly reporting checkpoints through hour 24; comparison-only
+supplementary readings do not enter automated learning.
+
+Publishing copy prefers the standard free-tier Gemini 4 Hydrogen model;
+if its key/model is unavailable it uses free-model fallback. Image vetting
+and weekly planning use the lighter Flash-Lite tier. No paid-only models are
+added; actual API access depends on the repository's configured Gemini project.
+
 The Instagram pipeline now uses a **Sunday-to-Saturday weekly plan** with ten
 planned posts. It distributes them as 2, 1, 2, 1, 2, 1, 1 posts per day;
 two-post days use Baghdad local times **19:00 and 23:00**, and one-post days
