@@ -228,7 +228,7 @@ REQUIRED_IG_PERMISSION = "instagram_content_publish"
 # does NOT change DEFAULT_TEXT_MODEL, IMAGE_VETTING_MODEL, or LEARNING_MODEL.
 #
 # Default values:
-#   DEFAULT_TEXT_MODEL=gemini-4-hydrogen
+#   DEFAULT_TEXT_MODEL=gemini-3.8-flash
 #   IMAGE_VETTING_MODEL=gemini-3.5-flash-lite
 #   LEARNING_MODEL=gemini-3.5-flash-lite
 #   ROTATION_MODELS=gemini-3.8-flash,gemini-3.5-flash-lite,gemini-3.1-flash-lite
@@ -264,7 +264,7 @@ GEMINI_MODEL_ROTATION: list = ROTATION_MODELS
 # DEFAULT_TEXT_MODEL — general text generation
 # ---------------------------------------------------------------------------
 # Must be set independently; NEVER derived from ROTATION_MODELS.
-DEFAULT_TEXT_MODEL: str = _os.environ.get("DEFAULT_TEXT_MODEL", "gemini-4-hydrogen")
+DEFAULT_TEXT_MODEL: str = _os.environ.get("DEFAULT_TEXT_MODEL", "gemini-3.8-flash")
 
 # Legacy alias — kept so existing callers that reference GEMINI_MODEL_NAME
 # continue to work without modification.
