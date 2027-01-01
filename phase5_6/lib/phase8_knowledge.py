@@ -7,9 +7,23 @@ context for the existing weekly planner.
 from __future__ import annotations
 
 from collections import Counter
+import json
 from typing import Any
 
 from sqlalchemy import inspect, text
+
+
+def _as_mapping(value: Any) -> dict:
+    """Normalize JSON values returned by PostgreSQL and SQLite text queries."""
+    if isinstance(value, dict):
+        return value
+    if isinstance(value, str):
+        try:
+            parsed = json.loads(value)
+        except (TypeError, ValueError):
+            return {}
+        return parsed if isinstance(parsed, dict) else {}
+    return {}
 
 
 def load_phase8_knowledge_summary(
@@ -75,8 +89,8 @@ def load_phase8_knowledge_summary(
                 "visual_styles": Counter(),
                 "evidence_ids": set(),
             })
-            signature = row["signature"] if isinstance(row["signature"], dict) else {}
-            attributes = row["attributes"] if isinstance(row["attributes"], dict) else {}
+            signature = _as_mapping(row["signature"])
+            attributes = _as_mapping(row["attributes"])
             metric_name = str(signature.get("metric_name") or "").strip()
             topic = str(attributes.get("topic_slug") or signature.get("subject_id") or "").strip()
             if topic and not item["topic"]:
