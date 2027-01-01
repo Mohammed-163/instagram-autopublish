@@ -143,6 +143,27 @@ def load_supabase_performance_summary(*, include_editorial_metadata: bool = Fals
         factory.engine.dispose()
 
 
+
+def load_phase8_knowledge_context() -> dict:
+    """Load optional, read-only Phase 8 knowledge without blocking planning."""
+    factory = None
+    try:
+        from phase8_learning.config.settings import Settings
+        from phase8_learning.database.connection import DatabaseConnectionFactory
+        from phase5_6.lib.phase8_knowledge import load_phase8_knowledge_summary
+
+        factory = DatabaseConnectionFactory(Settings.from_env())
+        return load_phase8_knowledge_summary(factory.engine)
+    except Exception as exc:
+        # Phase 8 is advisory: raw Instagram performance remains the source of
+        # truth, and a knowledge-layer outage must not stop the weekly plan.
+        print(f"Phase 8 knowledge context unavailable: {type(exc).__name__}")
+        return {"available": False, "reason": type(exc).__name__, "patterns": []}
+    finally:
+        if factory is not None:
+            factory.engine.dispose()
+
+
 def _parse_local_datetime(value: object) -> datetime | None:
     try:
         parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
@@ -282,6 +303,16 @@ def main() -> None:
             post.pop("captured_at", None)
         music_weights = performance.get("music_weights", {})
         print(f"Publishing-time policy: {time_policy}")
+        # Phase 8 contributes only high-support, advisory knowledge. The raw
+        # measured performance summary remains intact and authoritative.
+        phase8_context = load_phase8_knowledge_context()
+        performance["phase8_knowledge_context"] = phase8_context
+        print(
+            "Phase 8 knowledge context: "
+            + ("available" if phase8_context.get("available") else "fallback")
+            + f" ({len(phase8_context.get('patterns', []))} patterns)"
+        )
+
         performance["publishing_time_policy"] = {
             key: value for key, value in time_policy.items() if key != "hour_stats"
         }
